@@ -1,0 +1,19 @@
+name = "heater-app"
+main = "worker/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+# Origines autorisées à appeler l'API depuis un navigateur
+ALLOWED_ORIGINS = "https://milardv.github.io"
+
+[[durable_objects.bindings]]
+name = "GATEWAY"
+class_name = "Gateway"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Gateway"]
+
+[observability]
+enabled = true

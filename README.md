@@ -2,59 +2,53 @@
 
 Pilotage des radiateurs Thermor / Atlantic reliés à un bridge Cozytouch : température, consigne, mode (manuel, programme, auto, arrêt) et allure (confort, éco, hors-gel, arrêt).
 
-Le bridge n'a pas d'API locale : tout passe par le cloud Overkiz, comme l'appli officielle. Un petit serveur Node (sans dépendance) garde les identifiants Cozytouch, ouvre la session et ne relaie que les commandes déclarées par chaque radiateur. La PWA lui parle avec un code personnel par utilisateur.
-
-## Installation
-
-Node 20.12 ou plus, sur une machine allumée en permanence (PC, Raspberry Pi, NAS).
-
-1. `cp .env.example .env`, puis compléter :
-   ```
-   COZYTOUCH_USERNAME=adresse@mail.fr
-   COZYTOUCH_PASSWORD=mot de passe de l'appli Cozytouch
-   APP_TOKENS=vmilard:<code>,jehanne:<code>   # codes : openssl rand -hex 16
-   ```
-2. Lancer : `npm start` (ou `npm run mock` pour tester sans toucher aux radiateurs).
-
-## Accès réservé (Tailscale)
-
-Deux verrous :
-
-1. **Réseau** : le serveur n'écoute que sur `127.0.0.1`, rien n'est exposé sur Internet ni sur le Wi-Fi. Seul `tailscale serve` le publie, en HTTPS, aux appareils autorisés sur Tailscale.
-2. **Code personnel** : chaque personne a son code dans `APP_TOKENS`. Les commandes sont journalisées avec le nom (`[exec] jehanne ...`). Pour couper un accès, retirer la ligne et redémarrer.
-
-Mise en place :
-
-1. Installer Tailscale sur la machine (`curl -fsSL https://tailscale.com/install.sh | sh` puis `sudo tailscale up`) et sur ton téléphone.
-2. Publier l'appli : `sudo tailscale serve --bg 8787`.
-3. Donner l'accès à Jehanne : console Tailscale → *Machines* → la machine → *Share…* → son adresse mail. Jehanne installe Tailscale sur son téléphone et accepte le partage ; seule cette machine lui est visible, pas le reste de ton réseau.
-4. Sur chaque téléphone : ouvrir `https://<machine>.<tailnet>.ts.net` dans Chrome → ⋮ → *Installer l'application* (Safari : Partager → *Sur l'écran d'accueil*), puis saisir son code.
-
-## Démarrage automatique (systemd utilisateur)
-
-`~/.config/systemd/user/radiateurs.service` :
-
-```ini
-[Unit]
-Description=PWA radiateurs Cozytouch
-After=network-online.target
-
-[Service]
-WorkingDirectory=%h/IdeaProjects/cozytouch-pwa
-ExecStart=/usr/bin/env node server.js
-Restart=on-failure
-
-[Install]
-WantedBy=default.target
-```
+Le bridge n'a pas d'API locale et le cloud Overkiz refuse les appels directs depuis un navigateur. Un relais garde donc les identifiants Cozytouch, ouvre la session et ne transmet que les commandes déclarées par chaque radiateur. Chaque utilisateur s'y connecte avec son propre code.
 
 ```
-systemctl --user enable --now radiateurs
-loginctl enable-linger $USER   # pour qu'il tourne sans session ouverte
+Téléphone (PWA, GitHub Pages) ──code perso──▶ Worker Cloudflare ──session──▶ Cloud Cozytouch ──▶ bridge ──▶ radiateurs
 ```
+
+## Mise en ligne (GitHub Pages + Cloudflare Worker)
+
+Tout est gratuit, aucun PC n'a besoin de rester allumé. Chaque push sur `main` redéploie le Worker puis la PWA (`.github/workflows/deploy.yml`).
+
+1. **GitHub** (dépôt `heater-app`) :
+   - *Settings → General → Danger Zone → Change visibility* → Public (obligatoire pour Pages gratuit ; aucun secret n'est dans le code).
+   - *Settings → Pages → Build and deployment → Source* : **GitHub Actions**.
+2. **Cloudflare** : créer un compte gratuit, ouvrir *Workers & Pages* une fois (choix du sous-domaine `xxx.workers.dev`), puis :
+   - *My Profile → API Tokens → Create Token* → modèle **Edit Cloudflare Workers**.
+   - Noter l'*Account ID* (colonne de droite de *Workers & Pages*).
+3. **Secrets GitHub** (*Settings → Secrets and variables → Actions → New repository secret*) :
+
+   | Secret | Valeur |
+   |---|---|
+   | `CLOUDFLARE_API_TOKEN` | le token créé ci-dessus |
+   | `CLOUDFLARE_ACCOUNT_ID` | l'Account ID |
+   | `COZYTOUCH_USERNAME` | e-mail du compte Cozytouch |
+   | `COZYTOUCH_PASSWORD` | mot de passe Cozytouch |
+   | `APP_TOKENS` | `vmilard:<code>,jehanne:<code>` (codes : `openssl rand -hex 16`) |
+
+4. *Actions → Déploiement → Run workflow*.
+5. Sur chaque téléphone : ouvrir `https://milardv.github.io/heater-app/` dans Chrome → ⋮ → *Installer l'application* (Safari : Partager → *Sur l'écran d'accueil*), puis saisir son code.
+
+## Sécurité
+
+- **Codes personnels** : 128 bits aléatoires, un par personne, comparés à temps constant. Chaque commande est journalisée avec le nom (`[exec] jehanne ...`, visible dans *Workers → heater-app → Logs*). Pour couper un accès : retirer le code du secret `APP_TOKENS` et relancer le déploiement.
+- **Identifiants Cozytouch** : uniquement dans les secrets GitHub / Cloudflare, jamais sur les téléphones ni dans le dépôt.
+- **Relais restreint** : seules les commandes déclarées par un radiateur passent ; CORS limité à `https://milardv.github.io` (`ALLOWED_ORIGINS` dans `wrangler.toml`).
+- **Session** : un Durable Object unique garde le cookie Overkiz ; après un échec de connexion, 60 s d'attente avant de réessayer (Overkiz bloque les connexions répétées).
+
+## En local
+
+Node 20.12 ou plus.
+
+- `npm run mock` : serveur Node avec de faux radiateurs, sur `http://127.0.0.1:8787` (codes dans `.env`, voir `.env.example`).
+- `npm start` : même chose sur le vrai compte (`COZYTOUCH_USERNAME` / `COZYTOUCH_PASSWORD` dans `.env`).
+- `npm run worker:dev` : le Worker en local ; variables dans `.dev.vars` (ex. `MOCK=1`, `APP_TOKENS=...`, `ALLOWED_ORIGINS=http://localhost:8791`).
+
+Le serveur Node n'écoute que sur `127.0.0.1`. Pour s'en servir sans Cloudflare, le publier sur son réseau Tailscale avec `sudo tailscale serve --bg 8787`.
 
 ## Notes
 
 - Le menu ⋯ d'une carte affiche tous les états bruts et les commandes du radiateur : utile si un modèle se comporte différemment.
-- Après un échec de connexion Cozytouch, le serveur attend 60 s avant de réessayer (Overkiz bloque les connexions répétées).
 - Le radiateur met quelques secondes à confirmer un changement ; la PWA relit l'état 5 s puis 20 s après chaque commande.

@@ -1,0 +1,69 @@
+name: Déploiement
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  worker:
+    name: Worker Cloudflare
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.deploy.outputs.deployment-url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+          secrets: |
+            COZYTOUCH_USERNAME
+            COZYTOUCH_PASSWORD
+            APP_TOKENS
+        env:
+          COZYTOUCH_USERNAME: ${{ secrets.COZYTOUCH_USERNAME }}
+          COZYTOUCH_PASSWORD: ${{ secrets.COZYTOUCH_PASSWORD }}
+          APP_TOKENS: ${{ secrets.APP_TOKENS }}
+
+  pages:
+    name: PWA GitHub Pages
+    needs: worker
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pointer la PWA vers le Worker
+        env:
+          WORKER_URL: ${{ vars.API_BASE || needs.worker.outputs.url }}
+        run: |
+          if [ -z "$WORKER_URL" ]; then
+            echo "URL du Worker inconnue : définir la variable de dépôt API_BASE" >&2
+            exit 1
+          fi
+          echo "export const API_BASE = '${WORKER_URL%/}';" > public/config.js
+          cat public/config.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@v4

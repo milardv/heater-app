@@ -1,3 +1,5 @@
+import { API_BASE } from './config.js';
+
 const TOKEN_KEY = 'radiateurs.token';
 const CACHE_KEY = 'radiateurs.devices';
 const TARGET_DEBOUNCE_MS = 1200;
@@ -83,7 +85,7 @@ function setStatus(text, isError = false) {
 class UnauthorizedError extends Error {}
 
 async function api(path, body) {
-  const res = await fetch(path, {
+  const res = await fetch(API_BASE + path, {
     method: body ? 'POST' : 'GET',
     headers: {
       Authorization: `Bearer ${store.get(TOKEN_KEY) ?? ''}`,
