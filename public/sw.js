@@ -1,4 +1,4 @@
-const CACHE = 'radiateurs-v3';
+const CACHE = 'radiateurs-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

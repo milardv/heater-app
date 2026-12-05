@@ -10,31 +10,29 @@ Téléphone (PWA, GitHub Pages) ──code perso──▶ Worker Cloudflare ─�
 
 ## Mise en ligne (GitHub Pages + Cloudflare Worker)
 
-Tout est gratuit, aucun PC n'a besoin de rester allumé. Chaque push sur `main` redéploie le Worker puis la PWA (`.github/workflows/deploy.yml`).
+- PWA : `https://milardv.github.io/heater-app/`, publiée par GitHub Actions à chaque push sur `main` (`.github/workflows/deploy.yml`).
+- Worker : `https://heater-app.marseille-tech.workers.dev`, déployé depuis un poste connecté à Cloudflare (`npx wrangler login` une fois) :
+  ```
+  npm run worker:deploy
+  ```
+  Pour le déployer aussi depuis GitHub Actions, ajouter les secrets de dépôt `CLOUDFLARE_API_TOKEN` (modèle « Edit Cloudflare Workers ») et `CLOUDFLARE_ACCOUNT_ID`.
 
-1. **GitHub** (dépôt `heater-app`) :
-   - *Settings → General → Danger Zone → Change visibility* → Public (obligatoire pour Pages gratuit ; aucun secret n'est dans le code).
-   - *Settings → Pages → Build and deployment → Source* : **GitHub Actions**.
-2. **Cloudflare** : créer un compte gratuit, ouvrir *Workers & Pages* une fois (choix du sous-domaine `xxx.workers.dev`), puis :
-   - *My Profile → API Tokens → Create Token* → modèle **Edit Cloudflare Workers**.
-   - Noter l'*Account ID* (colonne de droite de *Workers & Pages*).
-3. **Secrets GitHub** (*Settings → Secrets and variables → Actions → New repository secret*) :
+Secrets du Worker (une fois, conservés entre les déploiements) :
 
-   | Secret | Valeur |
-   |---|---|
-   | `CLOUDFLARE_API_TOKEN` | le token créé ci-dessus |
-   | `CLOUDFLARE_ACCOUNT_ID` | l'Account ID |
-   | `COZYTOUCH_USERNAME` | e-mail du compte Cozytouch |
-   | `COZYTOUCH_PASSWORD` | mot de passe Cozytouch |
-   | `APP_TOKENS` | `vmilard:<code>,jehanne:<code>` (codes : `openssl rand -hex 16`) |
+```
+npx wrangler secret put COZYTOUCH_USERNAME
+npx wrangler secret put COZYTOUCH_PASSWORD
+npx wrangler secret put APP_TOKENS        # vmilard:<code>,jehanne:<code> (codes : openssl rand -hex 16)
+```
 
-4. *Actions → Déploiement → Run workflow*.
-5. Sur chaque téléphone : ouvrir `https://milardv.github.io/heater-app/` dans Chrome → ⋮ → *Installer l'application* (Safari : Partager → *Sur l'écran d'accueil*), puis saisir son code.
+Côté GitHub : dépôt public et *Settings → Pages → Source* : **GitHub Actions**.
+
+Sur chaque téléphone : ouvrir la PWA dans Chrome → ⋮ → *Installer l'application* (Safari : Partager → *Sur l'écran d'accueil*), puis saisir son code.
 
 ## Sécurité
 
-- **Codes personnels** : 128 bits aléatoires, un par personne, comparés à temps constant. Chaque commande est journalisée avec le nom (`[exec] jehanne ...`, visible dans *Workers → heater-app → Logs*). Pour couper un accès : retirer le code du secret `APP_TOKENS` et relancer le déploiement.
-- **Identifiants Cozytouch** : uniquement dans les secrets GitHub / Cloudflare, jamais sur les téléphones ni dans le dépôt.
+- **Codes personnels** : 128 bits aléatoires, un par personne, comparés à temps constant. Chaque commande est journalisée avec le nom (`[exec] jehanne ...`, visible dans *Workers → heater-app → Logs*). Pour couper un accès : remettre le secret `APP_TOKENS` sans ce code.
+- **Identifiants Cozytouch** : uniquement dans les secrets du Worker Cloudflare, jamais sur les téléphones ni dans le dépôt.
 - **Relais restreint** : seules les commandes déclarées par un radiateur passent ; CORS limité à `https://milardv.github.io` (`ALLOWED_ORIGINS` dans `wrangler.toml`).
 - **Session** : un Durable Object unique garde le cookie Overkiz ; après un échec de connexion, 60 s d'attente avant de réessayer (Overkiz bloque les connexions répétées).
 
