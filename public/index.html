@@ -2,12 +2,16 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Radiateurs</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>Braise</title>
+  <meta name="apple-mobile-web-app-title" content="Braise">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://heater-app.marseille-tech.workers.dev; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f6f3ef" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png">
+  <link rel="icon" href="icons/favicon-64.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -16,13 +20,15 @@
 <body>
   <header class="top">
     <div>
-      <h1>Radiateurs</h1>
+      <h1>Braise</h1>
       <p id="status" class="status">Chargement…</p>
     </div>
-    <button id="refresh" class="icon-btn" aria-label="Actualiser">
-      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+    <button id="refresh" class="icon-btn" type="button" aria-label="Actualiser">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
     </button>
   </header>
+
+  <section id="house" class="house" hidden></section>
 
   <main id="rooms" class="rooms" aria-live="polite"></main>
 
@@ -30,22 +36,31 @@
     <h2>Code d’accès</h2>
     <p>Ton code personnel.</p>
     <form id="login-form">
-      <input id="token" type="password" autocomplete="current-password" required minlength="16" placeholder="Code d’accès">
+      <input id="token" type="password" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="done" required minlength="16" placeholder="Code d’accès">
       <button type="submit" class="primary">Valider</button>
     </form>
   </section>
 
-  <dialog id="details">
-    <form method="dialog" class="sheet">
-      <header>
-        <h2 id="details-title"></h2>
-        <button class="icon-btn" aria-label="Fermer">✕</button>
-      </header>
-      <div id="details-body"></div>
-    </form>
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <div class="sheet">
+      <div class="sheet-head" id="sheet-handle">
+        <span class="grabber" aria-hidden="true"></span>
+        <div>
+          <h2 id="sheet-title"></h2>
+          <p id="sheet-sub" class="sheet-sub"></p>
+        </div>
+        <button id="sheet-close" class="icon-btn small" type="button" aria-label="Fermer">
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div id="sheet-body" class="sheet-body"></div>
+    </div>
   </dialog>
 
-  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite">
+    <span id="toast-text"></span>
+    <button id="toast-action" type="button" hidden></button>
+  </div>
   <script src="app.js" type="module"></script>
 </body>
 </html>

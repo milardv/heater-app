@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ApiError, CozytouchClient } from './lib/cozytouch.js';
-import { MockClient } from './lib/mock.js';
+import { MockClient, mockHistory } from './lib/mock.js';
 import { createApi, MAX_BODY, parseUsers } from './lib/api.js';
+import { MemoryHistory, SAMPLE_EVERY_MS } from './lib/history.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 try {
@@ -35,7 +36,12 @@ if (!mock && (!COZYTOUCH_USERNAME || !COZYTOUCH_PASSWORD)) {
 const client = mock
   ? new MockClient()
   : new CozytouchClient({ username: COZYTOUCH_USERNAME, password: COZYTOUCH_PASSWORD });
-const api = createApi({ client, users, mock });
+const history = new MemoryHistory();
+const api = createApi({ client, users, mock, history });
+if (mock) await history.add(mockHistory(await client.getDevices()));
+const sample = () => api.sample().catch((e) => console.error(`[history] relevé impossible : ${e.message}`));
+sample();
+setInterval(sample, SAMPLE_EVERY_MS).unref();
 
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const CONTENT_TYPES = {
@@ -82,7 +88,7 @@ function sendJson(res, status, data) {
 }
 
 const server = http.createServer(async (req, res) => {
-  const { pathname } = new URL(req.url, 'http://localhost');
+  const { pathname, search } = new URL(req.url, 'http://localhost');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
   try {
@@ -90,6 +96,7 @@ const server = http.createServer(async (req, res) => {
       const { status, body } = await api({
         method: req.method,
         pathname,
+        search,
         authorization: req.headers.authorization,
         readText: () => readText(req),
         remote: req.socket.remoteAddress,

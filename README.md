@@ -1,6 +1,12 @@
-# Radiateurs — PWA Cozytouch
+# Braise — PWA Cozytouch
 
-Pilotage des radiateurs Thermor / Atlantic reliés à un bridge Cozytouch : température, consigne, mode (manuel, programme, auto, arrêt) et allure (confort, éco, hors-gel, arrêt).
+Pilotage des radiateurs Thermor / Atlantic reliés à un bridge Cozytouch :
+
+- par pièce : température, tendance sur 1 h, consigne (appui long pour défiler), mode (manuel, programme, arrêt), allure (confort, éco, hors-gel), radiateur qui chauffe, fenêtre ouverte ;
+- détail d'une pièce : courbes température / consigne sur 24 h ou 7 jours, consommation par jour, programme de la semaine, réglages du radiateur ;
+- toute la maison : confort, éco, hors-gel, programme ou tout éteindre en un geste, avec « Annuler ».
+
+L'historique est relevé toutes les 15 minutes par le Worker (SQLite du Durable Object, 35 jours conservés).
 
 Le bridge n'a pas d'API locale et le cloud Overkiz refuse les appels directs depuis un navigateur. Un relais garde donc les identifiants Cozytouch, ouvre la session et ne transmet que les commandes déclarées par chaque radiateur. Chaque utilisateur s'y connecte avec son propre code.
 
@@ -33,7 +39,9 @@ Sur chaque téléphone : ouvrir la PWA dans Chrome → ⋮ → *Installer l'appl
 
 - **Codes personnels** : 128 bits aléatoires, un par personne, comparés à temps constant. Chaque commande est journalisée avec le nom (`[exec] jehanne ...`, visible dans *Workers → heater-app → Logs*). Pour couper un accès : remettre le secret `APP_TOKENS` sans ce code.
 - **Identifiants Cozytouch** : uniquement dans les secrets du Worker Cloudflare, jamais sur les téléphones ni dans le dépôt.
-- **Relais restreint** : seules les commandes déclarées par un radiateur passent ; CORS limité à `https://milardv.github.io` (`ALLOWED_ORIGINS` dans `wrangler.toml`).
+- **Relais restreint** : seules `setTargetTemperature` (5 à 30 °C), `setOperatingMode` et `setHeatingLevel` passent, avec des valeurs connues, et seulement si le radiateur les déclare. Un code ne permet ni de renommer, ni de reprogrammer, ni de désappairer un appareil.
+- **Débit limité** : 120 requêtes par minute et par IP, 10 codes faux par minute et par IP (`[[ratelimits]]` dans `wrangler.toml`). Le code est vérifié dans le Worker avant d'atteindre le Durable Object.
+- **Navigateur** : CORS limité à `https://milardv.github.io` (`ALLOWED_ORIGINS`), Content-Security-Policy stricte, aucun HTML injecté (tout passe par `textContent`).
 - **Session** : un Durable Object unique garde le cookie Overkiz ; après un échec de connexion, 60 s d'attente avant de réessayer (Overkiz bloque les connexions répétées).
 
 ## En local

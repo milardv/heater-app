@@ -7,6 +7,17 @@ workers_dev = true
 # Origines autorisées à appeler l'API depuis un navigateur
 ALLOWED_ORIGINS = "https://milardv.github.io"
 
+# Débit par IP : toutes les requêtes, puis les codes refusés
+[[ratelimits]]
+name = "API_LIMITER"
+namespace_id = "1001"
+simple = { limit = 120, period = 60 }
+
+[[ratelimits]]
+name = "AUTH_LIMITER"
+namespace_id = "1002"
+simple = { limit = 10, period = 60 }
+
 [[durable_objects.bindings]]
 name = "GATEWAY"
 class_name = "Gateway"
