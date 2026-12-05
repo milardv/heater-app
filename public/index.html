@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Radiateurs</title>
+  <meta name="theme-color" content="#f6f3ef" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#17181b" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Radiateurs</h1>
+      <p id="status" class="status">Chargement…</p>
+    </div>
+    <button id="refresh" class="icon-btn" aria-label="Actualiser">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+    </button>
+  </header>
+
+  <main id="rooms" class="rooms" aria-live="polite"></main>
+
+  <section id="login" class="login" hidden>
+    <h2>Code d’accès</h2>
+    <p>Ton code personnel (ligne <code>APP_TOKENS</code> du fichier <code>.env</code> du serveur).</p>
+    <form id="login-form">
+      <input id="token" type="password" autocomplete="current-password" required minlength="16" placeholder="Code d’accès">
+      <button type="submit" class="primary">Valider</button>
+    </form>
+  </section>
+
+  <dialog id="details">
+    <form method="dialog" class="sheet">
+      <header>
+        <h2 id="details-title"></h2>
+        <button class="icon-btn" aria-label="Fermer">✕</button>
+      </header>
+      <div id="details-body"></div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

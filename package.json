@@ -1,0 +1,12 @@
+{
+  "name": "cozytouch-pwa",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PWA pour piloter les radiateurs Cozytouch (Thermor / Atlantic)",
+  "engines": { "node": ">=20.12" },
+  "scripts": {
+    "start": "node server.js",
+    "mock": "MOCK=1 node server.js"
+  }
+}
