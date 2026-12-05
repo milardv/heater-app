@@ -142,9 +142,20 @@ function rooms() {
   const result = [];
   for (const related of groups.values()) {
     const sensor = related.find((d) => d.uiClass === 'TemperatureSensor');
-    for (const heater of related.filter(isHeater)) result.push({ heater, sensor, related });
+    for (const heater of related.filter(isHeater)) result.push({ heater, sensor, related, name: heater.room ?? heater.label });
   }
-  return result.sort((a, b) => a.heater.label.localeCompare(b.heater.label, 'fr'));
+  result.sort((a, b) => a.name.localeCompare(b.name, 'fr') || a.heater.url.localeCompare(b.heater.url));
+  // Plusieurs radiateurs sans pièce et de même nom : on les numérote.
+  const counts = new Map();
+  for (const r of result) counts.set(r.name, (counts.get(r.name) ?? 0) + 1);
+  const seen = new Map();
+  for (const r of result) {
+    if (counts.get(r.name) < 2) continue;
+    const n = (seen.get(r.name) ?? 0) + 1;
+    seen.set(r.name, n);
+    r.name = `${r.name} ${n}`;
+  }
+  return result;
 }
 
 function options(device, stateName, labels, defaults) {
@@ -205,7 +216,7 @@ function summary(heater) {
   return parts.join(' · ');
 }
 
-function roomCard({ heater, sensor, related }) {
+function roomCard({ heater, sensor, related, name }) {
   const current = sensor?.states['core:TemperatureState'] ?? heater.states['core:TemperatureState'];
   const hasTarget = heater.commands.includes('setTargetTemperature');
   const target = targetOf(heater);
@@ -213,9 +224,9 @@ function roomCard({ heater, sensor, related }) {
   return h('article', { class: `room${heater.available ? '' : ' unavailable'}` },
     h('div', { class: 'room-head' },
       h('div', {},
-        h('h2', { class: 'room-name' }, heater.label),
+        h('h2', { class: 'room-name' }, name),
         h('p', { class: 'room-sub' }, summary(heater))),
-      h('button', { class: 'more', type: 'button', 'aria-label': `Détails ${heater.label}`, onclick: () => showDetails(heater, related) }, '⋯')),
+      h('button', { class: 'more', type: 'button', 'aria-label': `Détails ${name}`, onclick: () => showDetails(name, related) }, '⋯')),
     (current !== undefined || hasTarget) && h('div', { class: 'temps' },
       h('div', { class: 'current' }, formatTemp(current), h('small', {}, ' °C')),
       hasTarget && h('div', { class: 'stepper' },
@@ -246,7 +257,7 @@ async function send(device, command, parameters, stateName) {
   render();
   try {
     await api('/api/exec', { actions: [{ url: device.url, command, parameters }] });
-    toast(`${device.label} : envoyé`);
+    toast(`${device.room ?? device.label} : envoyé`);
     scheduleFollowUps();
   } catch (e) {
     device.states[stateName] = previous;
@@ -262,8 +273,8 @@ function scheduleFollowUps() {
   followUps.push(setTimeout(load, 5000), setTimeout(load, 20000));
 }
 
-function showDetails(heater, related) {
-  $('details-title').textContent = heater.label;
+function showDetails(name, related) {
+  $('details-title').textContent = name;
   $('details-body').replaceChildren(...related.map((d) => h('section', {},
     h('h3', {}, `${d.label} · ${d.widget ?? d.uiClass ?? ''}`),
     h('p', { class: 'mono' }, d.url),
