@@ -186,7 +186,8 @@ async function load() {
     store.set(CACHE_KEY, JSON.stringify(devices));
     settleOverrides();
     const time = new Date(data.at).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-    setStatus(`À jour · ${time}${data.mock ? ' · simulation' : ''}`);
+    if (data.stale) setStatus(`État de ${time} · Cozytouch limite les appels`, true);
+    else setStatus(`À jour · ${time}${data.mock ? ' · simulation' : ''}`);
     render();
     if (Date.now() - history.at > HISTORY_TTL_MS) loadHistory();
   } catch (e) {
